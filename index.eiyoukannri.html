@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>栄養チェッカー — 栄養がわかる料理検索</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green: #1b4332;
+    --green-mid: #2d6a4f;
+    --green-light: #52b788;
+    --green-pale: #e8f5e9;
+    --orange: #e07a20;
+    --surface: #ffffff;
+    --bg: #f4f7f4;
+    --border: #e2e8e2;
+    --text: #112211;
+    --text-2: #4a5d4e;
+    --text-3: #8a9e8f;
+    --radius: 24px;
+    --radius-sm: 14px;
+    --shadow: 0 8px 30px rgba(27,67,50,0.04);
+  }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: #e1e7e1;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 16px;
+  }
+
+  .phone {
+    width: 390px;
+    height: 760px;
+    background: var(--surface);
+    border-radius: 44px;
+    overflow: hidden;
+    box-shadow: 0 25px 70px rgba(0,0,0,0.18), 0 0 0 12px #ffffff;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .screen { display: none; flex-direction: column; height: 100%; overflow: hidden; }
+  .screen.active { display: flex; }
+
+  /* STATUS BAR */
+  .status-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 28px 4px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 13px; font-weight: 700; color: var(--text-2);
+    z-index: 10;
+  }
+
+  /* HEADER GENERAL */
+  .header {
+    padding: 12px 24px 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .header-back {
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    background: var(--surface); color: var(--text-2);
+    font-size: 18px; transition: all 0.2s;
+  }
+  .header-back:hover { background: var(--green-pale); border-color: var(--green-light); }
+  .header-title { font-size: 17px; font-weight: 700; }
+
+  /* ===== SCREEN 1: HOME (SENSE UP!) ===== */
+  #screen-home {
+    background: linear-gradient(180deg, #eef5ee 0%, #f9fbf9 40%, var(--surface) 100%);
+  }
+  .home-hero { padding: 24px 28px 20px; }
+  .home-logo {
+    font-size: 26px; color: var(--green); font-weight: 700; letter-spacing: -0.5px;
+    margin-bottom: 6px; display: flex; align-items: center; gap: 4px;
+  }
+  .home-logo span { color: var(--green-light); }
+  .home-sub { font-size: 13px; color: var(--text-3); font-weight: 400; }
+
+  .search-container { padding: 0 24px; margin-bottom: 24px; }
+  .search-box {
+    display: flex; align-items: center; gap: 12px;
+    background: #f0f4f0; border: 1px solid transparent;
+    border-radius: 20px; padding: 14px 20px;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .search-box:focus-within {
+    background: var(--surface); border-color: var(--green-light);
+    box-shadow: 0 10px 25px rgba(82,183,136,0.12);
+  }
+  .search-box input {
+    flex: 1; border: none; outline: none;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px; font-weight: 500; color: var(--text); background: transparent;
+  }
+  .search-box input::placeholder { color: var(--text-3); }
+  .search-icon-btn {
+    background: none; border: none; cursor: pointer; display: flex; align-items: center;
+  }
+  .search-icon-btn svg { width: 20px; height: 20px; stroke: var(--green-mid); stroke-width: 2.5; fill: none; }
+
+  .section-label {
+    padding: 0 28px 12px;
+    font-size: 13px; font-weight: 700; color: var(--text-2);
+    letter-spacing: 0.03em;
+  }
+  .quick-tags {
+    display: flex; gap: 8px; padding: 0 24px 28px; overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .quick-tags::-webkit-scrollbar { display: none; }
+  .tag {
+    padding: 8px 16px; border-radius: 14px; white-space: nowrap;
+    background: var(--surface); color: var(--text-2);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+    transition: all 0.2s;
+  }
+  .tag:hover { border-color: var(--green-light); color: var(--green); background: var(--green-pale); }
+
+  .today-card {
+    margin: 0 24px;
+    background: linear-gradient(135deg, var(--green) 0%, var(--green-mid) 100%);
+    border-radius: var(--radius); padding: 22px; color: white;
+    box-shadow: 0 16px 32px rgba(27,67,50,0.16);
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: transform 0.25s, box-shadow 0.25s;
+  }
+  .today-card:hover { transform: translateY(-2px); box-shadow: 0 20px 40px rgba(27,67,50,0.22); }
+  .today-card::before {
+    content: ''; position: absolute; top: -50%; right: -20%; width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, transparent 70%); pointer-events: none;
+  }
+  .today-card-label { font-size: 12px; font-weight: 500; opacity: 0.8; margin-bottom: 6px; letter-spacing: 0.05em; }
+  .today-card-title { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; font-size: 22px; font-weight: 700; margin-bottom: 20px; }
+  .today-card-bars { display: flex; gap: 12px; }
+  .bar-wrap { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .bar { height: 6px; border-radius: 50px; background: rgba(255,255,255,0.2); position: relative; overflow: hidden; }
+  .bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #ffffff; border-radius: 50px; transition: width 0.4s; }
+  .bar-name { font-size: 11px; font-weight: 500; opacity: 0.8; }
+
+  /* ===== SCREEN 2: RESULTS ===== */
+  .results-header { padding: 8px 24px 0; }
+  .search-mini {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 50px; padding: 10px 16px;
+  }
+  .search-mini span { flex: 1; font-size: 14px; color: var(--text); font-weight: 500; }
+  .search-mini svg { width: 16px; height: 16px; stroke: var(--text-3); stroke-width: 2; fill: none; }
+  .results-count { font-size: 12px; color: var(--text-3); padding: 16px 28px 8px; font-weight: 500; }
+
+  .results-list { flex: 1; padding: 0 24px; overflow-y: auto; }
+  .recipe-card {
+    display: flex; gap: 16px; padding: 16px 0;
+    border-bottom: 1px solid var(--border); cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .recipe-card:hover { opacity: 0.75; }
+  .recipe-card:last-child { border-bottom: none; }
+  .recipe-thumb {
+    width: 80px; height: 80px; border-radius: var(--radius-sm);
+    background: var(--green-pale); flex-shrink: 0; overflow: hidden;
+  }
+  .recipe-info { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .recipe-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; color: var(--text); }
+  .recipe-meta { font-size: 12px; color: var(--text-3); margin-bottom: 8px; }
+  .recipe-nutrients { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nutrient-pill {
+    padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; font-family: 'Plus Jakarta Sans', sans-serif;
+  }
+  .pill-cal { background: #fff3e0; color: #b56000; }
+  .pill-pro { background: #e3f2fd; color: #1565c0; }
+  .pill-carb { background: var(--green-pale); color: var(--green); }
+  .pill-fat { background: #fce4ec; color: #c62828; }
+
+  /* ===== SCREEN 3: DETAIL ===== */
+  .detail-hero {
+    height: 220px; background: var(--green-pale);
+    position: relative; flex-shrink: 0;
+  }
+  .detail-hero-overlay {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 80px;
+    background: linear-gradient(to bottom, transparent, var(--surface));
+  }
+  .detail-body { padding: 0 24px 32px; flex: 1; overflow-y: auto; }
+  .detail-title { font-size: 24px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+  .detail-sub { font-size: 13px; color: var(--text-3); margin-bottom: 20px; font-weight: 500; }
+
+  .nut-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+  .nut-card {
+    background: var(--bg); border-radius: var(--radius-sm);
+    padding: 14px 16px; border: 1px solid transparent;
+  }
+  .nut-card-label { font-size: 11px; color: var(--text-3); font-weight: 700; margin-bottom: 4px; }
+  .nut-card-val { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 22px; font-weight: 700; }
+  .nut-card-unit { font-size: 12px; color: var(--text-3); font-weight: 500; }
+  .nut-cal { background: #fffbf5; } .nut-cal .nut-card-val { color: var(--orange); }
+  .nut-pro { background: #f7faff; } .nut-pro .nut-card-val { color: #1565c0; }
+  .nut-carb { background: #f5fbf7; } .nut-carb .nut-card-val { color: var(--green-mid); }
+  .nut-fat { background: #fff5f6; } .nut-fat .nut-card-val { color: #c62828; }
+
+  .section-head { font-size: 16px; font-weight: 700; margin-bottom: 14px; color: var(--text); }
+  .recipe-steps { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .step { display: flex; gap: 14px; align-items: flex-start; }
+  .step-num {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--green-pale);
+    color: var(--green-mid); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;
+  }
+  .step-text { font-size: 14px; color: var(--text-2); line-height: 1.6; }
+
+  .add-btn {
+    margin: 24px 0 0; width: 100%; padding: 16px;
+    background: var(--green); color: white; border: none;
+    border-radius: 20px; font-size: 15px; font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif; box-shadow: 0 10px 25px rgba(27,67,50,0.15);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .add-btn:hover { background: var(--green-mid); transform: translateY(-1px); }
+
+  /* ===== SCREEN 4: SUMMARY ===== */
+  .summary-body { padding: 0 24px 32px; flex: 1; overflow-y: auto; }
+  .summary-date { font-size: 13px; color: var(--text-3); margin-bottom: 24px; font-weight: 500; }
+
+  .cal-circle-wrap { display: flex; justify-content: center; margin-bottom: 28px; }
+  .cal-circle { width: 160px; height: 160px; position: relative; }
+  .cal-circle svg { width: 160px; height: 160px; transform: rotate(-90deg); }
+  .cal-circle-inner { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; }
+  .cal-big { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 30px; font-weight: 700; color: var(--green); }
+  .cal-label { font-size: 11px; color: var(--text-3); font-weight: 500; margin-top: 2px; }
+
+  .nut-bars { display: flex; flex-direction: column; gap: 16px; margin-bottom: 28px; }
+  .nut-bar-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+  .nut-bar-name { font-weight: 700; color: var(--text-2); }
+  .nut-bar-val { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--text-3); font-weight: 500; }
+  .nut-bar-track { height: 8px; background: #f0f4f0; border-radius: 50px; overflow: hidden; }
+  .nut-bar-fill { height: 100%; border-radius: 50px; transition: width 0.6s; }
+  .fill-pro { background: #42a5f5; }
+  .fill-carb { background: var(--green-light); }
+  .fill-fat { background: #ef9a9a; }
+
+  .meal-item {
+    display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border);
+  }
+  .meal-item:last-child { border-bottom: none; }
+  .meal-info { flex: 1; }
+  .meal-name { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+  .meal-time { font-size: 12px; color: var(--text-3); }
+  .meal-icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; flex-shrink: 0;
+  }
+  .meal-cal { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 700; color: var(--orange); }
+
+  /* MODERN BOTTOM NAV */
+  .bottom-nav {
+    display: flex; border-top: 1px solid var(--border);
+    padding: 12px 0 24px; background: var(--surface); flex-shrink: 0;
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    gap: 4px; cursor: pointer; color: var(--text-3); transition: all 0.2s;
+  }
+  .nav-item.active { color: var(--green-mid); }
+  .nav-item svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2; fill: none; transition: transform 0.2s; }
+  .nav-item:hover svg { transform: translateY(-1px); }
+  .nav-item span { font-size: 10px; font-weight: 700; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: rgba(27,67,50,0.95); backdrop-filter: blur(8px); color: white; padding: 12px 24px;
+    border-radius: 16px; font-size: 13px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    opacity: 0; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none; z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="phone">
+
+  <!-- ===== SCREEN 1: HOME ===== -->
+  <div class="screen active" id="screen-home">
+    <div class="status-bar">
+      <span>9:41</span>
+      <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" style="opacity:0.8"><path d="M2 3h1v5H2zm3-2h1v7H5zm3 3h1v4H8zm3-3h1v7h-1zm3 2h1v5h-1z"/></svg>
+    </div>
+    <div class="home-hero">
+      <div class="home-logo">栄養<span>チェッカー</span></div>
+      <div class="home-sub">料理を検索して、手軽に栄養バランスチェック</div>
+    </div>
+    
+    <div class="search-container">
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="例：チャーハン、味噌汁、唐揚げ…" />
+        <button class="search-icon-btn" onclick="doSearch()">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="section-label">人気のキーワード</div>
+    <div class="quick-tags">
+      <div class="tag" onclick="quickSearch('チャーハン')">🍳 チャーハン</div>
+      <div class="tag" onclick="quickSearch('唐揚げ')">🍗 唐揚げ</div>
+      <div class="tag" onclick="quickSearch('味噌汁')">🥢 味噌汁</div>
+      <div class="tag" onclick="quickSearch('親子丼')">🥚 親子丼</div>
+      <div class="tag" onclick="quickSearch('サラダ')">🥗 サラダ</div>
+      <div class="tag" onclick="quickSearch('カレー')">🍛 カレー</div>
+    </div>
+
+    <div class="today-card" onclick="showScreen('screen-summary')">
+      <div class="today-card-label">TODAY'S SUMMARY</div>
+      <div class="today-card-title">1,240 kcal 摂取済み</div>
+      <div class="today-card-bars">
+        <div class="bar-wrap">
+          <div class="bar"><div class="bar-fill" style="width:65%"></div></div>
+          <div class="bar-name">たんぱく質</div>
+        </div>
+        <div class="bar-wrap">
+          <div class="bar"><div class="bar-fill" style="width:80%"></div></div>
+          <div class="bar-name">炭水化物</div>
+        </div>
+        <div class="bar-wrap">
+          <div class="bar"><div class="bar-fill" style="width:45%"></div></div>
+          <div class="bar-name">脂質</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex:1"></div>
+    <div class="bottom-nav">
+      <div class="nav-item active">
+        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
+        <span>ホーム</span>
+      </div>
+      <div class="nav-item" onclick="doSearch()">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>検索</span>
+      </div>
+      <div class="nav-item" onclick="showScreen('screen-summary')">
+        <svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        <span>栄養明細</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 2: RESULTS ===== -->
+  <div class="screen" id="screen-results">
+    <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+    <div class="header">
+      <div class="header-back" onclick="showScreen('screen-home')">‹</div>
+      <div class="search-mini" style="flex:1">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span id="results-query">チャーハン</span>
+      </div>
+    </div>
+    <div class="results-count" id="results-count">3件の結果</div>
+    <div class="results-list" id="results-list"></div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="showScreen('screen-home')">
+        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
+        <span>ホーム</span>
+      </div>
+      <div class="nav-item active">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>検索</span>
+      </div>
+      <div class="nav-item" onclick="showScreen('screen-summary')">
+        <svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 21V9"/></svg>
+        <span>栄養明細</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 3: DETAIL ===== -->
+  <div class="screen" id="screen-detail">
+    <div class="status-bar" style="position:absolute;top:0;left:0;right:0;z-index:2;color:rgba(0,0,0,0.5)"><span>9:41</span><span>●●●</span></div>
+    <div class="detail-hero" id="detail-emoji">
+      <div class="detail-hero-overlay"></div>
+    </div>
+    <div style="padding:12px 24px 0;display:flex;align-items:center;gap:12px">
+      <div class="header-back" onclick="showScreen('screen-results')">‹</div>
+      <span style="font-size:13px;color:var(--text-3);font-weight:700">詳細</span>
+    </div>
+    <div class="detail-body">
+      <div class="detail-title" id="detail-title"></div>
+      <div class="detail-sub" id="detail-sub"></div>
+      <div class="nut-grid">
+        <div class="nut-card nut-cal">
+          <div class="nut-card-label">エネルギー</div>
+          <div><span class="nut-card-val" id="d-cal"></span><span class="nut-card-unit"> kcal</span></div>
+        </div>
+        <div class="nut-card nut-pro">
+          <div class="nut-card-label">たんぱく質</div>
+          <div><span class="nut-card-val" id="d-pro">18</span><span class="nut-card-unit"> g</span></div>
+        </div>
+        <div class="nut-card nut-carb">
+          <div class="nut-card-label">炭水化物</div>
+          <div><span class="nut-card-val" id="d-carb">72</span><span class="nut-card-unit"> g</span></div>
+        </div>
+        <div class="nut-card nut-fat">
+          <div class="nut-card-label">脂質</div>
+          <div><span class="nut-card-val" id="d-fat">16</span><span class="nut-card-unit"> g</span></div>
+        </div>
+      </div>
+      <div class="section-head">作り方</div>
+      <ol class="recipe-steps" id="detail-steps"></ol>
+      <button class="add-btn" onclick="addToLog()">＋ 今日の食事に追加</button>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="showScreen('screen-home')">
+        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
+        <span>ホーム</span>
+      </div>
+      <div class="nav-item active">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>検索</span>
+      </div>
+      <div class="nav-item" onclick="showScreen('screen-summary')">
+        <svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 21V9"/></svg>
+        <span>栄養明細</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 4: SUMMARY ===== -->
+  <div class="screen" id="screen-summary">
+    <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+    <div class="header">
+      <div class="header-back" onclick="showScreen('screen-home')">‹</div>
+      <div class="header-title">今日の栄養まとめ</div>
+    </div>
+    <div class="summary-body">
+      <div class="summary-date" id="summary-date"></div>
+
+      <div class="cal-circle-wrap">
+        <div class="cal-circle">
+          <svg viewBox="0 0 160 160">
+            <circle cx="80" cy="80" r="65" fill="none" stroke="#f0f4f0" stroke-width="12"/>
+            <circle cx="80" cy="80" r="65" fill="none" stroke="#2d6a4f" stroke-width="12"
+              stroke-dasharray="408" stroke-dashoffset="143" stroke-linecap="round" id="cal-ring"/>
+          </svg>
+          <div class="cal-circle-inner">
+            <div class="cal-big" id="total-cal">1,240</div>
+            <div class="cal-label">/ 2,000 kcal</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nut-bars">
+        <div class="nut-bar-row">
+          <div class="nut-bar-top">
+            <span class="nut-bar-name">たんぱく質</span>
+            <span class="nut-bar-val" id="sum-pro">52g / 65g</span>
+          </div>
+          <div class="nut-bar-track"><div class="nut-bar-fill fill-pro" style="width:80%"></div></div>
+        </div>
+        <div class="nut-bar-row">
+          <div class="nut-bar-top">
+            <span class="nut-bar-name">炭水化物</span>
+            <span class="nut-bar-val" id="sum-carb">210g / 260g</span>
+          </div>
+          <div class="nut-bar-track"><div class="nut-bar-fill fill-carb" style="width:81%"></div></div>
+        </div>
+        <div class="nut-bar-row">
+          <div class="nut-bar-top">
+            <span class="nut-bar-name">脂質</span>
+            <span class="nut-bar-val" id="sum-fat">28g / 60g</span>
+          </div>
+          <div class="nut-bar-track"><div class="nut-bar-fill fill-fat" style="width:47%"></div></div>
+        </div>
+      </div>
+
+      <div class="section-head">食事の記録</div>
+      <div class="meal-log" id="meal-log">
+        <div class="meal-item">
+          <div class="meal-icon" style="background:#e8f5e9;color:#2d6a4f">朝</div>
+          <div class="meal-info">
+            <div class="meal-name">おにぎり（鮭）</div>
+            <div class="meal-time">朝食 · 7:30</div>
+          </div>
+          <div class="meal-cal">180 kcal</div>
+        </div>
+        <div class="meal-item">
+          <div class="meal-icon" style="background:#e3f2fd;color:#1565c0">昼</div>
+          <div class="meal-info">
+            <div class="meal-name">グリーンサラダ</div>
+            <div class="meal-time">昼食 · 12:15</div>
+          </div>
+          <div class="meal-cal">90 kcal</div>
+        </div>
+        <div class="meal-item">
+          <div class="meal-icon" style="background:#e3f2fd;color:#1565c0">昼</div>
+          <div class="meal-info">
+            <div class="meal-name">野菜ラーメン</div>
+            <div class="meal-time">昼食 · 12:20</div>
+          </div>
+          <div class="meal-cal">480 kcal</div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="showScreen('screen-home')">
+        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
+        <span>ホーム</span>
+      </div>
+      <div class="nav-item" onclick="showScreen('screen-results')">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>検索</span>
+      </div>
+      <div class="nav-item active">
+        <svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 21V9"/></svg>
+        <span>栄養明細</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">食事に追加しました ✓</div>
+</div>
+
+<script>
+const recipes = {
+  'チャーハン': [
+    { name: 'チャーハン（定番）', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400&q=80', color: '#e8f5e9', textColor: '#2d6a4f', abbr: '炒', time: '15分', cal: 520, pro: 18, carb: 72, fat: 16,
+      steps: ['ご飯（200g）を冷ましておく','卵2個を溶いておく','フライパンを強火で熱し、卵を入れてご飯を素早く炒める','ハム・ねぎを加えて醤油・塩で味付け','最後に強火で水分を飛ばして完成'] },
+    { name: '野菜チャーハン', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400&q=80', color: '#e8f5e9', textColor: '#2d6a4f', abbr: '炒', time: '20分', cal: 460, pro: 14, carb: 68, fat: 12,
+      steps: ['にんじん・玉ねぎ・ピーマンを小さく切る','フライパンで野菜を炒める','ご飯を加えて強火で炒め合わせる','塩・コショウ・醤油で調味する'] },
+  ],
+  '唐揚げ': [
+    { name: '鶏もも唐揚げ', img: 'https://images.unsplash.com/photo-1562802378-063ec186a863?w=400&q=80', color: '#fff3e0', textColor: '#b56000', abbr: '揚', time: '30分', cal: 380, pro: 28, carb: 14, fat: 24,
+      steps: ['鶏もも肉を一口大に切る','醤油・みりん・しょうがで15分漬ける','片栗粉をまぶして180℃の油で揚げる','2度揚げするとカリッと仕上がる'] },
+  ],
+  '味噌汁': [
+    { name: '豆腐と油揚げの味噌汁', img: 'https://images.unsplash.com/photo-1547592180-85f173990554?w=400&q=80', color: '#e3f2fd', textColor: '#1565c0', abbr: '汁', time: '10分', cal: 80, pro: 6, carb: 5, fat: 4,
+      steps: ['だし汁を沸かす','豆腐・油揚げを加えて温める','火を止めてから味噌を溶く','ねぎを散らして完成'] },
+  ],
+  '親子丼': [
+    { name: '定番親子丼', img: 'https://images.unsplash.com/photo-1569050467447-ce54b3bbc37d?w=400&q=80', color: '#fce4ec', textColor: '#c62828', abbr: '丼', time: '20分', cal: 580, pro: 32, carb: 78, fat: 14,
+      steps: ['鶏もも肉と玉ねぎを出汁・醤油・みりんで煮る','溶き卵を2回に分けて入れる','半熟になったらご飯の上にのせる'] },
+  ],
+  'サラダ': [
+    { name: 'グリーンサラダ', img: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=80', color: '#e8f5e9', textColor: '#2d6a4f', abbr: '菜', time: '5分', cal: 90, pro: 3, carb: 8, fat: 5,
+      steps: ['葉野菜をちぎって冷水でシャキッとさせる','トマト・きゅうりを切る','お好みのドレッシングをかける'] },
+  ],
+  'カレー': [
+    { name: '鶏むねカレー', img: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=400&q=80', color: '#fff3e0', textColor: '#b56000', abbr: '煮', time: '35分', cal: 650, pro: 30, carb: 85, fat: 18,
+      steps: ['玉ねぎを飴色になるまで炒める','鶏肉を加えて炒める','水とカレールーを加えて15分煮込む','ご飯と一緒に盛り付ける'] },
+  ],
+};
+
+let currentRecipes = [];
+let currentRecipeIdx = 0;
+let loggedCals = 1240;
+let loggedPro = 52;
+let loggedCarb = 210;
+let loggedFat = 28;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function quickSearch(q) {
+  document.getElementById('search-input').value = q;
+  doSearch();
+}
+
+function doSearch() {
+  const q = document.getElementById('search-input').value.trim();
+  let matched = [];
+  for (const key in recipes) {
+    if (key.includes(q) || q.includes(key) || q === '') {
+      matched = matched.concat(recipes[key].map(r => ({...r, key})));
+    }
+  }
+  if (matched.length === 0) {
+    for (const key in recipes) matched = matched.concat(recipes[key]);
+  }
+  currentRecipes = matched;
+  document.getElementById('results-query').textContent = q || 'すべて';
+  document.getElementById('results-count').textContent = matched.length + '件の結果';
+  const list = document.getElementById('results-list');
+  list.innerHTML = matched.map((r, i) => `
+    <div class="recipe-card" onclick="showDetail(${i})">
+      <div class="recipe-thumb"><img src="${r.img}" alt="${r.name}" style="width:100%;height:100%;object-fit:cover;display:block"></div>
+      <div class="recipe-info">
+        <div class="recipe-name">${r.name}</div>
+        <div class="recipe-meta">調理時間 ${r.time}・1人前</div>
+        <div class="recipe-nutrients">
+          <span class="nutrient-pill pill-cal">${r.cal} kcal</span>
+          <span class="nutrient-pill pill-pro">P ${r.pro}g</span>
+          <span class="nutrient-pill pill-carb">C ${r.carb}g</span>
+          <span class="nutrient-pill pill-fat">F ${r.fat}g</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  showScreen('screen-results');
+}
+
+function showDetail(idx) {
+  currentRecipeIdx = idx;
+  const r = currentRecipes[idx];
+  document.getElementById('detail-emoji').innerHTML = `<img src="${r.img}" alt="${r.name}" style="width:100%;height:100%;object-fit:cover;display:block"><div class="detail-hero-overlay"></div>`;
+  document.getElementById('detail-sub').textContent = `1人前 · 調理時間：${r.time}`;
+  document.getElementById('d-cal').textContent = r.cal;
+  document.getElementById('d-pro').textContent = r.pro;
+  document.getElementById('d-carb').textContent = r.carb;
+  document.getElementById('d-fat').textContent = r.fat;
+  document.getElementById('detail-steps').innerHTML = r.steps.map((s,i)=>`
+    <li class="step"><div class="step-num">${i+1}</div><div class="step-text">${s}</div></li>
+  `).join('');
+  showScreen('screen-detail');
+}
+
+function addToLog() {
+  const r = currentRecipes[currentRecipeIdx];
+  const now = new Date();
+  const time = now.getHours() + ':' + String(now.getMinutes()).padStart(2,'0');
+  loggedCals += r.cal; loggedPro += r.pro; loggedCarb += r.carb; loggedFat += r.fat;
+
+  const log = document.getElementById('meal-log');
+  const item = document.createElement('div');
+  item.className = 'meal-item';
+  item.innerHTML = `
+    <div class="meal-icon" style="background:${r.color};color:${r.textColor}">${r.abbr}</div>
+    <div class="meal-info"><div class="meal-name">${r.name}</div><div class="meal-time">追加 · ${time}</div></div>
+    <div class="meal-cal">${r.cal} kcal</div>
+  `;
+  log.appendChild(item);
+
+  document.getElementById('total-cal').textContent = loggedCals.toLocaleString();
+  document.getElementById('sum-pro').textContent = loggedPro + 'g / 65g';
+  document.getElementById('sum-carb').textContent = loggedCarb + 'g / 260g';
+  document.getElementById('sum-fat').textContent = loggedFat + 'g / 60g';
+
+  const pct = Math.min(loggedCals / 2000, 1);
+  const offset = 408 - 408 * pct;
+  document.getElementById('cal-ring').setAttribute('stroke-dashoffset', offset);
+
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+const today = new Date();
+document.getElementById('summary-date').textContent =
+  today.getFullYear() + '年' + (today.getMonth()+1) + '月' + today.getDate() + '日（' +
+  ['日','月','火','水','木','金','土'][today.getDay()] + '）';
+</script>
+</body>
+</html>
